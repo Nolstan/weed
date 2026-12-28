@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 42 40">
+  <g id="symbol" fill="currentColor">
+    <path id="petal" d="M21 31C15 23 15 10 21 1C27 10 27 23 21 31Z"/>
+    <g id="side">
+      <path d="M20 32Q6 27 4 7Q19 15 20 32ZM20 33Q6 33 0 21Q12 22 20 33ZM21 33Q15 40 3 35Q10 30 21 33Z"/>
+    </g>
+    <use href="#side" transform="translate(42 0) scale(-1 1)"/>
+    <path d="M20 30H22L23 40H19Z"/>
+  </g>
+</svg>
