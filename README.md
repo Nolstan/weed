@@ -2,6 +2,8 @@
 
 An interactive film about cannabis culture by Nolstan Logic. The 40-second reel runs in the browser. The reference clip informed the framing, oversized type, limited palette and shifts between light and dark.
 
+Use the [customizable build prompt](PROMPT.md) to recreate Highform or adapt the five scenes to another subject. It includes a complete coffee film example.
+
 ## Run locally
 
 Use Node 20.19+ or 22.12+ and npm.
