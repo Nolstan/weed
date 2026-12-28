@@ -45,7 +45,7 @@ function fallback() {
   root.classList.add('no-gl')
   $('stage').hidden = true
   const take = document.querySelector('.take')
-  take.onloadedmetadata =
+  take.onloadeddata =
     take.onseeked =
     take.onerror =
       () => {
@@ -213,7 +213,7 @@ function updateControls(t) {
   next.classList.toggle('rewind', final)
   const finale = !playing && !reduce.matches && t >= 24
   const signature = document.querySelector('.final-alt')
-  if (t >= 37 && !signature.textContent) signature.textContent = 'MADE BY NOLSTAN LOGIC'
+  if (t >= 37 && !signature.textContent) signature.textContent = 'MADE BY NOLSTAN KUMWENDA'
   if (t < 37 && signature.textContent) signature.textContent = ''
   const label = final
     ? 'Back to start'

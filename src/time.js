@@ -18,3 +18,18 @@ export function ease(a, b, t) {
 }
 export const windowed = (a, b, c, d, t) => ease(a, b, t) * (1 - ease(c, d, t))
 export const number = (n) => String(n).padStart(2, '0')
+
+// The close-up is cropped to cover its frame. Share the crop and push-in
+// between the photograph and the WebGL breath, in units of viewport height.
+export function inhalePose(t, aspect) {
+  const progress = ease(30.9, 33.8, t)
+  const width = Math.max(aspect, Math.min(aspect * 2.55, 1930 / 815))
+  const height = (width * 815) / 1930
+  return {
+    width,
+    height,
+    zoom: 1.02 + 0.32 * progress,
+    x: aspect <= 0.9 ? 0.006 * width : 0,
+    y: -progress * Math.max(1, height) * 0.035,
+  }
+}

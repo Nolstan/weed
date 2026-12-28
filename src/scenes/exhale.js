@@ -8,7 +8,7 @@ import {
   Vector2,
   AdditiveBlending,
 } from 'three'
-import { ease, windowed } from '../time.js'
+import { ease, inhalePose, windowed } from '../time.js'
 import { group, randomSeed } from './optics.js'
 
 // Sample the luminous filaments of the inscription. Each mote will travel from
@@ -28,7 +28,7 @@ function smokeParticles(map, uniforms) {
     const i = j / 4
     coords.push((i % 540) / 540 - 0.5, 0.5 - Math.floor(i / 540) / 360, rand())
     const a = rand() * Math.PI * 2,
-      d = rand() ** 0.75
+      d = Math.sqrt(rand())
     scatter.push(Math.cos(a) * d, Math.sin(a) * d, rand())
   }
   const geo = new BufferGeometry()
@@ -42,7 +42,7 @@ function smokeParticles(map, uniforms) {
     blending: AdditiveBlending,
     vertexShader: `
       uniform float aspect,time,forming,growth,power;
-      uniform vec2 size;
+      uniform vec2 size,origin;
       attribute vec3 scatter;
       varying float alpha;
       void main(){
@@ -52,13 +52,13 @@ function smokeParticles(map, uniforms) {
         float a=sin(time*.35+scatter.z*.7+dot(p,p)*5.)*.77;
         p=mat2(cos(a),sin(a),-sin(a),cos(a))*p;
         p*=vec2(1.1,.65)*growth;
-        p+=vec2(.26,-.07)*(1.-growth);
+        p+=origin;
         p=mix(p,target,age);
         p+=.055*vec2(sin(8.*p.y+time),cos(7.*p.x-time))*(1.-.89*age);
         float z=(position.z-.5)*1.4*(1.-age);
         gl_Position=vec4(p.x/aspect,p.y,0.,1.-z*.33);
         gl_PointSize=5.+(1.-age)*scatter.z*12.;
-        alpha=(.011+scatter.z*.008)*power;
+        alpha=(.006+scatter.z*.005)*power;
       }`,
     fragmentShader: `
       varying float alpha;
@@ -75,9 +75,9 @@ function smokeParticles(map, uniforms) {
 }
 
 const billow = `
-  uniform sampler2D vapour, letters;
-  uniform float aspect,time,forming,growth,fade;
-  uniform vec2 size,parallax;
+  uniform sampler2D vapour, letters,plume;
+  uniform float aspect,time,forming,growth,fade,breath;
+  uniform vec2 size,parallax,origin,lips;
   varying vec2 vUv;
   mat2 turn(float a){return mat2(cos(a),-sin(a),sin(a),cos(a));}
   // Two counter-rotating flow fields carry the foreground and rear wisps.
@@ -89,33 +89,48 @@ const billow = `
     q=turn(-1.04)*(q*2.13+curl);
     return curl+.155*vec2(sin(q.x-t*.88),cos(q.y+t*.8));
   }
+  // A narrow stream leaves the lips and widens into the moving cloud.
+  float jet(vec2 p, float t){
+    float h=(lips.x-p.x)/(.14+growth*1.8);
+    float travel=clamp(h,0.,1.);
+    float width=.06+travel*(.19+growth*.9);
+    float rise=travel*(.028+.18*growth+.036*sin(6.*h-5.*t));
+    float x=(p.y-lips.y-rise)/width;
+    vec2 uv=vec2(.5+x,.17+.78*h+.065*sin(h*7.-t*5.));
+    float wisp=texture2D(plume,uv).r;
+    float ribbon=texture2D(plume,vec2(.5-x*.77,.24+h*.68)).r;
+    float mask=smoothstep(0.,.06,h)*(1.-smoothstep(.48,1.,h));
+    return (wisp*.82+ribbon*.57+.16*exp(-x*x*24.))*mask*breath;
+  }
   void main(){
     vec2 p=(vUv-.5)*vec2(2.*aspect,2.);
     float t=time*.25;
     vec2 f=flow(p,t);
     float k=smoothstep(.0,1.,forming);
-    vec2 origin=vec2(.24,-.08)*(1.-growth);
-    vec2 b=(p-origin+parallax*.04)/(growth*1.85+.06);
-    float layer1=texture2D(vapour,turn(t*.5)*(b+f*.038)+.5).r;
-    float layer2=texture2D(vapour,turn(-t*.62)*(b*1.27-f*.065)+.5).r;
-    float layer3=texture2D(vapour,turn(.7+t*.32)*(b*.62+f*.042)+.5).r;
-    float fog=(layer1*.75+layer2*.52+layer3*.36)*(1.-k*.88);
+    vec2 b=(p-origin+parallax*.04*growth)/(growth*vec2(2.42,1.78)+.06);
+    float curl=sin(t*1.3+dot(b,b)*4.)*.32;
+    float layer1=texture2D(vapour,turn(curl)*(b+f*.042)+.5).r;
+    float layer2=texture2D(vapour,turn(2.-curl)*(b*1.27-f*.073)+.5).r;
+    float layer3=texture2D(vapour,turn(-.7+curl)*(b*.62+f*.044)+.5).r;
+    float billows=(layer1*.86+layer2*.63+layer3*.48)*smoothstep(.02,.46,growth);
+    float fog=(1.-exp(-billows-jet(p,t)))*(1.-k*.91);
     // Refraction falls as the cloud gathers into the dense letter strokes.
     vec2 uv=(p-parallax*.012)/size;
     vec2 st=.5+uv*(1.+.24*(1.-k))+f*(.003+.141*(1.-k));
     float letter=texture2D(letters,st).r;
     float fringe=texture2D(letters,st-f*.015+vec2(.0,-.01)).r;
     float mist=(letter*1.09+fringe*.17)*smoothstep(.04,.9,forming+.075*f.x);
-    float density=mist+fog;
+    float density=mist+fog*(1.-mist);
     vec3 light=mix(vec3(.68,.79,.88),vec3(1.,.995,.968),smoothstep(.16,.85,density));
     gl_FragColor=vec4(light,min(1.,density)*fade);
   }
 `
 
-export function exhale(scene, { cloud, signature }) {
+export function exhale(scene, { cloud, signature, tendril }) {
   const volume = group(scene)
   const params = {
     vapour: { value: cloud },
+    plume: { value: tendril },
     letters: { value: signature },
     time: { value: 0 },
     aspect: { value: 1 },
@@ -123,6 +138,9 @@ export function exhale(scene, { cloud, signature }) {
     forming: { value: 0 },
     power: { value: 0 },
     fade: { value: 0 },
+    breath: { value: 0 },
+    origin: { value: new Vector2() },
+    lips: { value: new Vector2() },
     size: { value: new Vector2() },
     parallax: { value: new Vector2() },
   }
@@ -150,9 +168,22 @@ export function exhale(scene, { cloud, signature }) {
     params.aspect.value = aspect
     params.size.value.set(width, width / 1.5)
     params.parallax.value.set(x, -y)
-    params.fade.value = ease(32.65, 33.72, t)
-    params.growth.value = ease(32.6, 35.78, t)
+    const pose = inhalePose(t, aspect)
+    const lips = params.lips.value
+    lips.set(
+      2 * (pose.x + 0.116 * pose.width * pose.zoom),
+      -2 * (pose.y + 0.029 * pose.height * pose.zoom),
+    )
+    const growth = ease(32.6, 35.78, t)
+    const travel = ease(32.65, 35.25, t)
+    params.origin.value.set(
+      lips.x * (1 - travel) - 0.13 * Math.sin(travel * Math.PI),
+      lips.y * (1 - travel) + 0.105 * Math.sin(travel * Math.PI),
+    )
+    params.breath.value = windowed(32.65, 33.46, 33.92, 34.76, t)
+    params.fade.value = ease(32.65, 33.42, t)
+    params.growth.value = growth
     params.forming.value = ease(34, 38.65, t)
-    params.power.value = windowed(33.1, 34.6, 36.45, 38.35, t)
+    params.power.value = windowed(34, 35.42, 36.45, 38.35, t)
   }
 }

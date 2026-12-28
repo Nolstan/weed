@@ -1,4 +1,4 @@
-import { ease, windowed } from './time.js'
+import { ease, inhalePose, windowed } from './time.js'
 
 const $ = (selector) => document.querySelector(selector)
 const { style } = document.documentElement
@@ -53,13 +53,16 @@ function flatShots(t) {
     ')'
   vinyl.style.left = 50 + 100 * (1 - ease(18, 20.3, t)) + '%'
   const inShot = t >= 22.1 && t < 31.04
-  const usingVideo = take.readyState >= 1 && !take.error
+  // A host without byte-range support can leave the video stuck on its first frame.
+  const ranges = take.seekable
+  const usingVideo = !take.error && ranges.length > 0 && ranges.end(ranges.length - 1) >= t - 22.1
   if (inShot && usingVideo && !take.seeking && Math.abs(t - 22.1 - take.currentTime) > 0.026)
     take.currentTime = t - 22.1
   show(take, inShot && usingVideo ? 1 : 0)
   show(roll, usingVideo ? 0 : windowed(22.6, 23.4, 30.7, 31.3, t))
   show(hand, usingVideo ? 0 : windowed(27.2, 28, 30.7, 31.3, t))
-  roll.style.transform = 'rotate(' + (-30 + ease(25, 28, t) * 30) + 'deg) scale(' + (1 + push * 2) + ')'
+  roll.style.setProperty('--tilt', 26 - ease(25, 28, t) * 18 + 'deg')
+  roll.style.scale = 1 + push * 2
   hand.style.left = 118 - 55 * ease(27, 29, t) + '%'
   hand.style.transform = 'scale(' + (1 + push * 2) + ')'
   hand.style.transformOrigin = '13% 50%'
@@ -68,7 +71,7 @@ function flatShots(t) {
   show(credit, ease(35.5, 37.9, t))
 }
 
-export function layout({ t, x, y, clock, width, height, portrait }, gl) {
+export function layout({ t, x, y, clock, width, height, aspect }, gl) {
   const black = ease(4.5, 5.65, t) - ease(12.87, 13.33, t) + ease(20.3, 21.7, t)
   const shade =
     windowed(3.7, 4.5, 5.5, 6.4, t) +
@@ -121,22 +124,12 @@ export function layout({ t, x, y, clock, width, height, portrait }, gl) {
   ritual.style.transform = 'scale(' + (1.3 - 0.05 * (t - 23)) + ')'
   show($('.exhale'), windowed(30.98, 31.04, 33.55, 34.9, t))
   if (t > 30.5 && t < 35) {
-    const inhale = ease(30.9, 33.8, t)
-    const zoom = 1.02 + 0.32 * inhale
-    const imgWidth = Math.max(width, Math.min(width * 2.55, (height * 1930) / 815))
-    const imgHeight = Math.max(height, (width * 815) / 1930)
+    const pose = inhalePose(t, aspect)
     // The ember lies at 40.3% across and 70.6% down the original scope frame.
-    light.style.left = width / 2 - 0.097 * imgWidth + 'px'
-    light.style.top = height / 2 + 0.206 * Math.min(imgHeight, (width * 2.55 * 815) / 1930) + 'px'
+    light.style.left = width / 2 - 0.097 * pose.width * height + 'px'
+    light.style.top = height / 2 + 0.206 * pose.height * height + 'px'
     light.style.opacity = windowed(30.9, 32.45, 32.7, 33.65, t) * (0.86 + 0.14 * Math.sin(t * 27))
-    photo.style.transform =
-      'translate(' +
-      (portrait ? 0.006 * imgWidth : 0) +
-      'px,' +
-      -inhale * imgHeight * 0.035 +
-      'px) scale(' +
-      zoom +
-      ')'
+    photo.style.transform = `translate(${pose.x * height}px, ${pose.y * height}px) scale(${pose.zoom})`
   }
   if (!gl) flatShots(t)
 }

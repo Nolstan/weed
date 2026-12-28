@@ -354,7 +354,7 @@ button[hidden] {
   letter-spacing: 0.65px;
 }
 .stamp-type text:nth-child(2) {
-  letter-spacing: 1.55px;
+  letter-spacing: 0.5px;
 }
 .register {
   width: 14px;
@@ -494,21 +494,39 @@ button[hidden] {
   width: 1px;
   height: 1px;
 }
+.no-gl .ritual h2 {
+  top: 29%;
+  font-size: min(18vw, 20svh);
+}
 .fallback .fan {
   width: min(56vw, 80svh);
   left: 66%;
 }
 .cigar {
-  width: 50vw;
-  height: 5vw;
-  border-radius: 4% / 50%;
-  background:
-    linear-gradient(#301e18a0, #ffead42f, #1d0f08d4),
-    url(/images/surface.webp) center/cover;
-  border-left: 2vw solid #e97127;
+  width: min(81vw, 94svh);
+  aspect-ratio: 3;
+  top: 55%;
+  rotate: calc(-1 * var(--tilt));
+  background: url(/images/roll.webp) center/contain no-repeat;
+  mix-blend-mode: lighten;
+}
+.cigar::before {
+  content: '';
+  position: absolute;
+  width: 48%;
+  aspect-ratio: 2/3;
+  left: -12%;
+  bottom: 50%;
+  transform-origin: 50% 94%;
+  rotate: var(--tilt);
+  opacity: 0.62;
+  mask-image: linear-gradient(transparent, black 27%);
+  background: url(/images/tendril.webp) center/contain no-repeat;
+  mix-blend-mode: screen;
 }
 .fallback .fingers {
   width: 88vw;
+  top: calc(55% - 3vw);
   translate: -13% -50%;
 }
 .fallback .cloud,
@@ -830,7 +848,7 @@ nav button:hover:after {
   top: 50%;
   translate: -50% -50%;
   width: max(100vw, min(130vw, 160svh));
-  mix-blend-mode: screen;
+  mix-blend-mode: lighten;
 }
 @media (max-aspect-ratio: 1/1) {
   .take {

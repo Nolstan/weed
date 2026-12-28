@@ -27,7 +27,7 @@ function labelTexture() {
   ctx.font = '48px Anton, sans-serif'
   ctx.fillText('ROOTS & RHYTHM', 0, 184)
   ctx.font = '600 24px Instrument, sans-serif'
-  ctx.fillText('NOLSTAN LOGIC', 0, 232)
+  ctx.fillText('NOLSTAN KUMWENDA', 0, 232)
   for (const r of [360, 350, 79, 66]) {
     ctx.beginPath()
     ctx.lineWidth = 3

@@ -13,7 +13,7 @@ the working directory and deliver runnable source code.
 
 BEGIN SETTINGS
 brand = "Highform™"
-creator = "Nolstan Logic"
+creator = "Nolstan Kumwenda"
 headline = "CANNABIS"
 intro = "A visual study of cannabis culture."
 seal_text = "CANNABIS CULTURE"

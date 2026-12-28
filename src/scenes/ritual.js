@@ -1,9 +1,5 @@
 import {
   Mesh,
-  CylinderGeometry,
-  MeshStandardMaterial,
-  DirectionalLight,
-  HemisphereLight,
   ShaderMaterial,
   AdditiveBlending,
   PlaneGeometry,
@@ -12,14 +8,10 @@ import {
   CanvasTexture,
   Sprite,
   SpriteMaterial,
-  RepeatWrapping,
-  SphereGeometry,
 } from 'three'
-import { group, randomSeed } from './optics.js'
+import { group } from './optics.js'
+import { blunt, emberX } from './blunt.js'
 import { ease, mix, windowed } from '../time.js'
-
-const TIP = -1.18
-const end = 0.36
 
 // Anatomical pivots on the source plate, in pixels. The web and wrist stay
 // anchored as pressure transfers from the distal joints to the pads.
@@ -65,90 +57,6 @@ function rigHand(texture) {
   return hand
 }
 
-function wrap(texture) {
-  texture.wrapS = texture.wrapT = RepeatWrapping
-  texture.repeat.set(0.48, 1.48)
-  const width = end - TIP
-  const geometry = new CylinderGeometry(0.081, 0.102, width, 72, 119)
-  const pos = geometry.attributes.position
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i),
-      y = pos.getY(i),
-      z = pos.getZ(i)
-    const a = Math.atan2(x, z)
-    const r =
-      1 +
-      0.021 * Math.cos(a * 5 + y * 11) +
-      0.009 * Math.sin(9 * a - y * 32) +
-      0.012 * Math.cos(a + 46 * y)
-    pos.setXYZ(i, x * r, y + 0.006 * Math.sin(a * 6), z * r + 0.008 * Math.cos(3 * y))
-  }
-  geometry.computeVertexNormals()
-  const m = new MeshStandardMaterial({
-    map: texture,
-    roughness: 0.89,
-    bumpMap: texture,
-    bumpScale: 0.0035,
-    transparent: true,
-  })
-  const roll = new Mesh(geometry, m)
-  roll.rotation.z = -Math.PI / 2
-  roll.position.x = (end + TIP) / 2
-  return roll
-}
-
-function ember(map) {
-  const geo = new SphereGeometry(1, 96, 50)
-  const p = geo.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i)
-    const edge =
-      1 +
-      0.048 * Math.sin(x * 11 + y * 22) +
-      0.05 * Math.cos(y * 24 + z * 9) +
-      0.028 * Math.sin(48 * z - x * 47)
-    p.setXYZ(i, x * 0.145 * edge, y * 0.106 * edge, z * 0.106 * edge)
-  }
-  geo.computeVertexNormals()
-  const material = new ShaderMaterial({
-    transparent: true,
-    uniforms: { tex: { value: map }, time: { value: 0 }, fade: { value: 0 } },
-    vertexShader: `
-      varying vec2 vUv;
-      varying vec3 vNormal;
-      varying vec3 local;
-      void main(){
-        vUv=uv;
-        local=position;
-        vNormal=normalMatrix*normal;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader: `
-      uniform sampler2D tex;
-      uniform float time,fade;
-      varying vec2 vUv;
-      varying vec3 vNormal,local;
-      void main(){
-        float noise=texture2D(tex,vUv*.76).r;
-        float big=texture2D(tex,vUv*.095).r;
-        float heat=.62+sin(time*5.3)*.06+sin(time*9.3)*.032;
-        float flame=smoothstep(.15,.36,big*.54+noise*.68);
-        float band=1.-smoothstep(.012,.071,abs(local.x-.033+(big-.3)*.111));
-        float ash=.1+.53*noise+.09*max(vNormal.y,0.);
-        float lum=flame*heat+band*.66;
-        vec3 hot=vec3(lum*1.63,lum*lum*.59,lum*lum*lum*.21);
-        vec3 color=mix(vec3(ash),hot,smoothstep(.25,.59,lum));
-        if(local.x>.091) color*=.1;
-        gl_FragColor=vec4(color,fade);
-      }`,
-  })
-  const mesh = new Mesh(geo, material)
-  mesh.position.x = TIP
-  return mesh
-}
-
 function glowTexture() {
   const c = document.createElement('canvas')
   c.width = c.height = 192
@@ -163,66 +71,87 @@ function glowTexture() {
   return new CanvasTexture(c)
 }
 
-function heat(parent, cloud) {
+function heat(parent, tendril) {
   const glow = new Sprite(
     new SpriteMaterial({
       map: glowTexture(),
       transparent: true,
       blending: AdditiveBlending,
       depthWrite: false,
+      depthTest: false,
     }),
   )
   glow.renderOrder = 4
-  const smoke = group(parent)
-  parent.add(glow)
-  const rand = randomSeed(564)
-  for (let i = 0; i < 13; i++) {
-    const s = new Sprite(
-      new SpriteMaterial({
-        map: cloud,
-        blending: AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-      }),
-    )
-    s.material.rotation = rand() * 6.28
-    smoke.add(s)
-  }
-  return (position, time, opacity, scale) => {
-    smoke.position.copy(position)
+  // Keep the wisps upright as the leaf rolls. Two streams share a source,
+  // then travel at different speeds and broaden as they lose heat.
+  const smoke = new Mesh(
+    new PlaneGeometry(1.34, 1.75).translate(0, 0.875, 0),
+    new ShaderMaterial({
+      uniforms: {
+        plume: { value: tendril },
+        time: { value: 0 },
+        opacity: { value: 0 },
+      },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        varying vec2 vUv;
+        void main(){
+          vUv=uv;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: `
+        uniform sampler2D plume;
+        uniform float time,opacity;
+        varying vec2 vUv;
+        float stream(vec2 p,float t,float direction){
+          float h=p.y;
+          float wave=8.*h-t;
+          float drift=sin(wave+sin(4.*h-t*.37))+.37*sin(2.8*wave+direction);
+          float width=.42+.64*h+.09*sin(wave);
+          float x=(p.x+(.04+.045*direction)*h*drift)/width;
+          float y=h+h*(.073*sin(wave+3.*x)+.026*cos(21.*x-2.*t));
+          vec2 uv=vec2(.492+direction*x,.057+.934*y);
+          uv.x+=h*.019*sin(y*54.-3.*t+9.*x);
+          return texture2D(plume,uv).r;
+        }
+        void main(){
+          vec2 p=vUv-vec2(.5,0.);
+          p.x+=p.y*(.041+.115*sin(5.*p.y-time*.77))+.018*sin(19.*p.y-time*2.)*smoothstep(0.,.24,p.y);
+          float density=stream(p,time,1.)+.51*stream(p,time*1.24+2.,-1.);
+          float edge=1.-smoothstep(.28,.5,abs(vUv.x-.5));
+          float fade=smoothstep(0.,.04,p.y)*(1.-smoothstep(.58,.97,p.y))*edge;
+          vec3 light=mix(vec3(.98,.62,.36),vec3(.79,.86,.92),smoothstep(0.,.18,p.y));
+          gl_FragColor=vec4(light,opacity*fade*(1.-exp(-density*1.35)));
+        }`,
+    }),
+  )
+  smoke.renderOrder = 2
+  parent.add(smoke, glow)
+  return (position, camera, time, fire, opacity, scale) => {
     glow.position.copy(position)
-    glow.position.z += 0.12 * scale
-    glow.scale.setScalar(0.78 * scale)
-    glow.material.opacity = (0.55 + 0.13 * Math.cos(time * 5.8)) * opacity
-    smoke.children.forEach((s, i) => {
-      const phase = (time * 0.145 + i / 13) % 1
-      const size = scale * (0.1 + phase * 0.9)
-      s.position.set(scale * phase * Math.sin(phase * 8 - time) * 0.21, phase * scale * 1.36, 0)
-      s.scale.set(size * 0.66, size * 1.3, 1)
-      s.material.opacity = opacity * (1 - phase) * 0.17
-    })
+    glow.scale.setScalar(0.54 * scale)
+    glow.material.opacity = 0.28 * fire * opacity
+    smoke.position.set(-0.028, 0.054, 0).multiplyScalar(scale).applyQuaternion(camera.quaternion)
+    smoke.position.add(position)
+    smoke.quaternion.copy(camera.quaternion)
+    smoke.scale.setScalar(scale)
+    smoke.material.uniforms.time.value = time
+    smoke.material.uniforms.opacity.value = 0.78 * opacity
   }
 }
 
-export function ritual(scene, { hand, surface, cloud }) {
+export function ritual(scene, maps) {
   const stage = group(scene),
-    lift = group(stage),
-    blunt = group(lift)
-  const fingers = rigHand(hand)
-  const wrapper = wrap(surface),
-    ash = ember(surface)
+    lift = group(stage)
+  const fingers = rigHand(maps.hand)
+  const roll = blunt(maps)
   const path = new Vector3(),
     sight = new Vector3()
-  const key = new DirectionalLight(0xffead9, 2.6)
-  key.position.set(-2, 3, 1)
-  const rim = new DirectionalLight(0xff9e5a, 3)
-  rim.position.set(-1, 2, -2)
-  stage.add(key, rim, new HemisphereLight(0xffeace, 0x593320, 0.65))
-  lift.add(fingers)
-  blunt.add(wrapper, ash)
-  const updateHeat = heat(stage, cloud)
+  lift.add(fingers, roll)
+  const updateHeat = heat(stage, maps.tendril)
 
-  return ({ t, clock, aspect, portrait, x, y }, camera) => {
+  return ({ t, clock, aspect, x, y }, camera) => {
     stage.visible = t > 22.1 && t < 31.04
     if (!stage.visible) return
     const opacity = windowed(22, 22.1, 30.98, 31.04, t)
@@ -241,32 +170,39 @@ export function ritual(scene, { hand, surface, cloud }) {
     // Pull away from the burning tip, roll onto the side, and return to the lens.
     const yaw = entry * 0.26 + float * 0.16 + draw * 0.29
     const pitch = float * 0.19
-    lift.rotation.set(pitch, yaw, 0.37 * float + 0.15 * align + twist * 0.13)
+    const macro = ease(0.46, 1, entry)
+    lift.rotation.set(
+      pitch * (1 - macro),
+      mix(yaw, 0.06, macro),
+      mix(0.37 * float + 0.15 * align + twist * 0.13, -0.248, macro),
+    )
     lift.scale.setScalar(scale)
     lift.position.set(
       scale * (0.41 + entry * 0.13 - twist * 0.26) + x * 0.012,
       breath - 0.06 + entry * 0.16 + 0.105 * twist,
       entry * 1.36 + draw * 2.13,
     )
-    blunt.rotation.x = entry * 2.3 + float * (t - 25) * 0.77
+    roll.rotation.x = entry * 1.35 + float * (t - 25) * 0.35
     fingers.visible = t > 26.8
     fingers.position.set(reaching * (2.4 + aspect), reaching * 1.6, 0.013 + reaching * 0.85)
     fingers.rotation.set(-reaching * 0.72, -reaching * 0.27, reaching * 0.62)
     fingers.morphTargetInfluences[0] = opening
     fingers.material.opacity = opacity * ease(26.8, 27.9, t)
-    wrapper.material.opacity = opacity
-    ash.material.uniforms.fade.value = opacity
-    ash.material.uniforms.time.value = t + clock
-    ash.getWorldPosition(path)
+    const time = clock * 0.86 + t * 0.54
+    const fire = 1 + 0.075 * Math.sin(time * 4.8) + 0.035 * Math.sin(time * 11.4) + 0.3 * draw
+    roll.material.uniforms.fade.value = opacity
+    roll.material.uniforms.heat.value = fire
+    roll.material.uniforms.grip.value = 1 - opening
     if (entry > 0) {
       // Frame the tip independently of sensor width through the radial match cut.
-      const distance = mix(2.6, 0.345, entry)
+      roll.localToWorld(path.set(mix(emberX, -1.31, macro), 0, 0))
+      const distance = mix(2.6, 0.358, entry)
       const f = (distance * (1 - entry) * scale) / 3
       sight.set(-0.79 * f, -0.49 * f, -distance).applyQuaternion(camera.quaternion)
       sight.add(camera.position).sub(path)
       lift.position.addScaledVector(sight, ease(0, 0.37, entry))
-      ash.getWorldPosition(path)
     }
-    updateHeat(path, clock + t, opacity, scale)
+    roll.localToWorld(path.set(emberX, 0, 0))
+    updateHeat(path, camera, time, fire, opacity * (1 - 0.88 * macro), scale)
   }
 }

@@ -19,11 +19,13 @@ export async function createStage(canvas) {
   const maps = {}
   async function load(name) {
     const map = await loader.loadAsync('/images/' + name + '.webp')
-    if (!['cloud', 'signature'].includes(name)) map.colorSpace = SRGBColorSpace
+    if (['flower', 'leaf', 'hand'].includes(name)) map.colorSpace = SRGBColorSpace
     map.anisotropy = Math.min(2, renderer.capabilities.getMaxAnisotropy())
     maps[name] = map
   }
-  await Promise.all(['flower', 'leaf', 'surface', 'hand', 'cloud', 'signature'].map(load))
+  await Promise.all(
+    ['flower', 'leaf', 'roll', 'coal', 'tendril', 'hand', 'cloud', 'signature'].map(load),
+  )
   const shots = [botany, record, ritual, exhale].map((build) => build(scene, maps))
   // Lower the moving resolution only after sustained GPU pressure. Resolve a
   // still at full quality whenever the visitor stops scrubbing.

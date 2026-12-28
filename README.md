@@ -1,6 +1,6 @@
 # Highform™
 
-An interactive film about cannabis culture by Nolstan Logic. The 40-second reel runs in the browser. The reference clip informed the framing, oversized type, limited palette and shifts between light and dark.
+An interactive film about cannabis culture by Nolstan Kumwenda. The 40-second reel runs in the browser. The reference clip informed the framing, oversized type, limited palette and shifts between light and dark.
 
 Use the [customizable build prompt](PROMPT.md) to recreate Highform or adapt the five scenes to another subject. It includes a complete coffee film example.
 
@@ -33,10 +33,10 @@ The project uses Vite, plain JavaScript and Three.js. A single animation loop ma
 | 0–5.6 s | The flower | A macro push through a relief-mapped flower and instanced plant fragments |
 | 5.6–13.1 s | The plant | An orbit through multiple depths of leaves, backlight and pollen |
 | 13.1–22.1 s | Roots & rhythm | An editorial portrait followed by a rotating record with procedural grooves |
-| 22.1–27.2 s | The ritual | A match cut to a glowing ember and pullback along the wrapped cylinder |
+| 22.1–27.2 s | The ritual | A match cut to glowing ash and a pullback along the hand-rolled leaf as smoke curls upward |
 | 27.2–40 s | The exhale | A hand closes around the roll, the camera moves in, a close-up shows the draw, and drifting smoke gathers into the signature |
 
-The treatment combines generated photographic plates with real-time geometry. The hand uses a textured surface with a depth profile and separate joint rotations for the thumb and index finger. The inhale is a separate tightly framed shot. The signature uses two moving density fields and particles that converge on filaments sampled from the smoke lettering.
+The treatment combines generated photographic plates with real-time geometry. One tapered mesh carries both the cracked ember and the folded wrapper. Two streams of smoke rise from the burn line. The thumb and index finger rotate separately as they close on the roll. In the next shot, the exhale tracks the lips through the camera push. The cloud gathers into a signature using particles sampled from the smoke lettering.
 
 - `src/time.js` contains scene timings and interpolation functions.
 - `src/main.js` coordinates input, playback, resizing and motion preferences.
