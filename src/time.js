@@ -8,13 +8,13 @@ export const scenes = [
   { name: 'The exhale', start: 27.2, cue: 29.2 },
 ]
 export const beats = [0, 8.6, 16.3, 20.6, 25.3, 29.2, 32.4, 35, duration]
-export const chapter = t => scenes.findLastIndex(scene => scene.start <= t)
-export const mix = (a,b,t) => a + (b-a)*t
-export const clamp = x => Math.min(1,Math.max(0,x))
-export const range = (a,b,t) => clamp((t-a)/(b-a))
-export function ease(a,b,t) {
-  const x = range(a,b,t)
-  return x*x*(3-2*x)
+export const chapter = (t) => scenes.findLastIndex((scene) => scene.start <= t)
+export const mix = (a, b, t) => a + (b - a) * t
+export const clamp = (x) => Math.min(1, Math.max(0, x))
+export const range = (a, b, t) => clamp((t - a) / (b - a))
+export function ease(a, b, t) {
+  const x = range(a, b, t)
+  return x * x * (3 - 2 * x)
 }
-export const windowed = (a,b,c,d,t) => ease(a,b,t)*(1-ease(c,d,t))
-export const number = n => String(n).padStart(2,'0')
+export const windowed = (a, b, c, d, t) => ease(a, b, t) * (1 - ease(c, d, t))
+export const number = (n) => String(n).padStart(2, '0')

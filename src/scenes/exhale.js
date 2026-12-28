@@ -1,33 +1,46 @@
 import {
-  BufferGeometry, Float32BufferAttribute, Mesh, PlaneGeometry, Points,
-  ShaderMaterial, Vector2, AdditiveBlending,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Mesh,
+  PlaneGeometry,
+  Points,
+  ShaderMaterial,
+  Vector2,
+  AdditiveBlending,
 } from 'three'
 import { ease, windowed } from '../time.js'
 import { group, randomSeed } from './optics.js'
 
 // Sample the luminous filaments of the inscription. Each mote will travel from
 // the same volume of breath to its own point on a letter, in either direction.
-function smokeParticles(map, uniforms){
+function smokeParticles(map, uniforms) {
   const sample = document.createElement('canvas')
-  sample.width=540
-  sample.height=360
-  const ctx=sample.getContext('2d')
-  ctx.drawImage(map.image,0,0,540,360)
-  const pixels=ctx.getImageData(0,0,540,360).data
-  const rand=randomSeed(47814), coords=[], scatter=[]
-  for(let j=0;j<pixels.length;j+=4){
-    if(rand()>.34*pixels[j]/255) continue
-    const i=j/4
-    coords.push((i%540)/540-.5,.5-Math.floor(i/540)/360,rand())
-    const a=rand()*Math.PI*2,d=rand()**.75
-    scatter.push(Math.cos(a)*d, Math.sin(a)*d,rand())
+  sample.width = 540
+  sample.height = 360
+  const ctx = sample.getContext('2d')
+  ctx.drawImage(map.image, 0, 0, 540, 360)
+  const pixels = ctx.getImageData(0, 0, 540, 360).data
+  const rand = randomSeed(47814),
+    coords = [],
+    scatter = []
+  for (let j = 0; j < pixels.length; j += 4) {
+    if (rand() > (0.34 * pixels[j]) / 255) continue
+    const i = j / 4
+    coords.push((i % 540) / 540 - 0.5, 0.5 - Math.floor(i / 540) / 360, rand())
+    const a = rand() * Math.PI * 2,
+      d = rand() ** 0.75
+    scatter.push(Math.cos(a) * d, Math.sin(a) * d, rand())
   }
-  const geo=new BufferGeometry()
-  geo.setAttribute('position',new Float32BufferAttribute(coords,3))
-  geo.setAttribute('scatter',new Float32BufferAttribute(scatter,3))
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new Float32BufferAttribute(coords, 3))
+  geo.setAttribute('scatter', new Float32BufferAttribute(scatter, 3))
   const mat = new ShaderMaterial({
-    uniforms,transparent:true,depthTest:false,depthWrite:false,blending:AdditiveBlending,
-    vertexShader:`
+    uniforms,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    vertexShader: `
       uniform float aspect,time,forming,growth,power;
       uniform vec2 size;
       attribute vec3 scatter;
@@ -47,17 +60,17 @@ function smokeParticles(map, uniforms){
         gl_PointSize=5.+(1.-age)*scatter.z*12.;
         alpha=(.011+scatter.z*.008)*power;
       }`,
-    fragmentShader:`
+    fragmentShader: `
       varying float alpha;
       void main(){
         vec2 v=gl_PointCoord-.5;
         float d=dot(v,v);
         gl_FragColor=vec4(.75,.85,1.,alpha*(1.-smoothstep(.0,.25,d)));
-      }`
+      }`,
   })
-  const points=new Points(geo,mat)
-  points.frustumCulled=false
-  points.renderOrder=12
+  const points = new Points(geo, mat)
+  points.frustumCulled = false
+  points.renderOrder = 12
   return points
 }
 
@@ -99,33 +112,47 @@ const billow = `
   }
 `
 
-export function exhale(scene,{cloud,signature}){
-  const volume=group(scene)
-  const params={
-    vapour:{value:cloud}, letters:{value:signature},
-    time:{value:0}, aspect:{value:1}, growth:{value:0}, forming:{value:0},
-    power:{value:0}, fade:{value:0}, size:{value:new Vector2()}, parallax:{value:new Vector2()},
+export function exhale(scene, { cloud, signature }) {
+  const volume = group(scene)
+  const params = {
+    vapour: { value: cloud },
+    letters: { value: signature },
+    time: { value: 0 },
+    aspect: { value: 1 },
+    growth: { value: 0 },
+    forming: { value: 0 },
+    power: { value: 0 },
+    fade: { value: 0 },
+    size: { value: new Vector2() },
+    parallax: { value: new Vector2() },
   }
-  const mist = new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
-    uniforms:params,vertexShader:`
+  const mist = new Mesh(
+    new PlaneGeometry(2, 2),
+    new ShaderMaterial({
+      uniforms: params,
+      vertexShader: `
       varying vec2 vUv;
       void main(){vUv=uv; gl_Position=vec4(position.xy,0.,1.);}
     `,
-    fragmentShader:billow, transparent:true,depthWrite:false,depthTest:false,
-  }))
-  mist.renderOrder=11
-  volume.add(mist,smokeParticles(signature,params))
-  return ({t,aspect,x,y,clock})=>{
-    volume.visible=t>32.65
-    if(!volume.visible) return
-    const width=Math.min(2.18,aspect*2)
-    params.time.value=clock*.6+t*1.15
-    params.aspect.value=aspect
-    params.size.value.set(width,width/1.5)
-    params.parallax.value.set(x,-y)
-    params.fade.value=ease(32.65,33.72,t)
-    params.growth.value=ease(32.6,35.78,t)
-    params.forming.value=ease(34,38.65,t)
-    params.power.value=windowed(33.1,34.6,36.45,38.35,t)
+      fragmentShader: billow,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+    }),
+  )
+  mist.renderOrder = 11
+  volume.add(mist, smokeParticles(signature, params))
+  return ({ t, aspect, x, y, clock }) => {
+    volume.visible = t > 32.65
+    if (!volume.visible) return
+    const width = Math.min(2.18, aspect * 2)
+    params.time.value = clock * 0.6 + t * 1.15
+    params.aspect.value = aspect
+    params.size.value.set(width, width / 1.5)
+    params.parallax.value.set(x, -y)
+    params.fade.value = ease(32.65, 33.72, t)
+    params.growth.value = ease(32.6, 35.78, t)
+    params.forming.value = ease(34, 38.65, t)
+    params.power.value = windowed(33.1, 34.6, 36.45, 38.35, t)
   }
 }
