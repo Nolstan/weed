@@ -10,9 +10,7 @@ const menu = $('index'),
   track = $('progress'),
   play = $('play'),
   next = $('advance')
-const audio = $('score'),
-  sound = $('sound'),
-  fullscreen = $('fullscreen')
+const fullscreen = $('fullscreen')
 const pointer = { x: 0, y: 0 }
 const frame = { t: 0, x: 0, y: 0, clock: 0 }
 let render,
@@ -74,7 +72,6 @@ function playback(state) {
   playing = state
   play.setAttribute('aria-pressed', state)
   $('play-state').textContent = state ? 'Pause film' : frame.t > 39.96 ? 'Replay film' : 'Play film'
-  if (state && !audio.paused) audio.currentTime = frame.t
 }
 function stop() {
   travel = null
@@ -201,22 +198,6 @@ document.onfullscreenchange = () =>
     'aria-label',
     document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen',
   )
-audio.volume = 0.68
-sound.onclick = async () => {
-  if (audio.paused) {
-    if (playing) audio.currentTime = frame.t
-    try {
-      await audio.play()
-    } catch {
-      sound.hidden = true
-    }
-  } else audio.pause()
-}
-function updateSound() {
-  sound.setAttribute('aria-pressed', !audio.paused)
-  $('sound-state').textContent = audio.paused ? 'off' : 'on'
-}
-audio.onplay = audio.onpause = updateSound
 
 function updateControls(t) {
   const current = chapter(t),

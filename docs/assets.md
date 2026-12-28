@@ -38,12 +38,6 @@ Use case: stylized-concept. An exquisite photorealistic high speed studio photog
 
 This silent fallback is a capture of the Three.js stage from 22.1 seconds through the reach and camera push. It uses 960 × 600 H.264 at 18 fps with a six-frame keyframe interval for seeking. Only the fallback requests it. To regenerate from the stage, sample 169 frames with `t = 22.1 + i / 18` and `clock = t`, pointer at zero and aspect 1.6.
 
-## `public/audio/highform.mp3`
-
-The Sound plugin generated the instrumental score. The delivery encode uses 160 kbps stereo MP3. The original WAV and companion file are saved in the local, ignored `.source/audio` directory.
-
-A 40 second hypnotic cinematic instrumental loop at 72 bpm. Lush moody downtempo dub. Deep velvety round bass with a slow rolling groove, sparse dry rim hits, a hazy minor chord on a warm Rhodes through tape echo and analog detuned filtered synth swells. Some delicate air moving and dusty vinyl texture. Spacious contemporary high end soundtrack for a dark botanical macro short film. Understated, smoked out and tactile. Subtle rise and release of tension. Same beat at the seam, stable volume. No voices or singing.
-
 ## Type and graphic elements
 
 The locally served Anton and Instrument Sans files come from Fontsource. Their SIL Open Font Licenses are in `public/fonts`. The navigation mark, seal, controls and record label use original vector paths and browser-rendered text.
